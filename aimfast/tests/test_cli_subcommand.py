@@ -62,11 +62,52 @@ class TestSourceFinderOptions(object):
         args = aimfast.parse_args(["--outfile", "x.json", "source-finder", "-t", "7"])
         assert args.outfile == "x.json" and float(args.sf_thresh) == 7
 
+    def test_option_value_matching_subcommand_before_subcommand(self):
+        args = aimfast.parse_args(["--label", "source-finder", "source-finder", "-t", "7"])
+        assert args.label == "source-finder"
+        assert args.subcommand == "source-finder" and float(args.sf_thresh) == 7
+
+    def test_attached_option_value_before_subcommand(self):
+        args = aimfast.parse_args(["--label=source-finder", "source-finder", "-t", "7"])
+        assert args.label == "source-finder"
+        assert args.subcommand == "source-finder" and float(args.sf_thresh) == 7
+
+    def test_multi_value_option_before_subcommand(self):
+        args = aimfast.parse_args(
+            ["--compare-residuals", "source-finder", "b.fits", "source-finder", "-t", "7"]
+        )
+        assert args.noise == [["source-finder", "b.fits"]]
+        assert args.subcommand == "source-finder" and float(args.sf_thresh) == 7
+
 
 class TestWithoutSubcommand(object):
     def test_main_options_parse_as_before(self):
         args = aimfast.parse_args(["--compare-residuals", "a.fits", "b.fits"])
         assert args.noise == [["a.fits", "b.fits"]]
+        assert args.subcommand is None
+
+    def test_option_value_matching_subcommand(self):
+        args = aimfast.parse_args(
+            ["--label", "source-finder", "--compare-residuals", "a.fits", "b.fits"]
+        )
+        assert args.label == "source-finder"
+        assert args.noise == [["a.fits", "b.fits"]]
+        assert args.subcommand is None
+
+    @pytest.mark.parametrize(
+        "argv,attribute,expected",
+        [
+            (["--compare-residuals", "source-finder", "b.fits"], "noise",
+             [["source-finder", "b.fits"]]),
+            (["--compare-residuals", "a.fits", "source-finder"], "noise",
+             [["a.fits", "source-finder"]]),
+            (["--flux-xlabels", "first", "source-finder"], "fxlabels",
+             ["first", "source-finder"]),
+        ],
+    )
+    def test_multi_value_option_containing_subcommand(self, argv, attribute, expected):
+        args = aimfast.parse_args(argv)
+        assert getattr(args, attribute) == expected
         assert args.subcommand is None
 
 

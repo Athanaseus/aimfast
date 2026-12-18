@@ -6137,7 +6137,31 @@ def parse_args(argv=None):
     subparsers = next(
         (a.choices for a in parser._actions if isinstance(a, argparse._SubParsersAction)), {}
     )
-    position = next((i for i, token in enumerate(argv) if token in subparsers), None)
+    position = None
+    i = 0
+    while i < len(argv):
+        token = argv[i]
+        if token == "--":
+            break
+        option = parser._parse_optional(token)
+        if option is None:
+            if token in subparsers:
+                position = i
+            break
+        action, explicit_arg = option[0], option[-1]
+        i += 1
+        if action is None or explicit_arg is not None:
+            continue
+        count = action.nargs
+        if count is None or count == "?":
+            count = 1
+        elif count in ("+", "*"):
+            count = len(argv)
+        while count and i < len(argv):
+            if argv[i] == "--" or parser._parse_optional(argv[i]) is not None:
+                break
+            i += 1
+            count -= 1
     if position is None:
         return parser.parse_args(argv)
     args = parser.parse_args(argv[:position])
