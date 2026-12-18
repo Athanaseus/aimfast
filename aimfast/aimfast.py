@@ -6122,6 +6122,58 @@ def get_argparser():
     return parser
 
 
+def parse_args(argv=None):
+    """Parse the command line, giving a subcommand's arguments only to its own parser.
+
+    argparse classifies every token against the main parser before dispatching, and
+    single-dash options match by prefix there regardless of allow_abbrev. So
+    source-finder's -t matched -thresh, -tol, -title and -title-size and failed as
+    ambiguous, and its -r broke as soon as a second "-r*" option existed. Parsing the
+    subcommand's tokens with its own parser avoids the whole class. The result is laid
+    over the main parser's defaults, which the rest of main() still reads.
+    """
+    argv = list(sys.argv[1:] if argv is None else argv)
+    parser = get_argparser()
+    subparsers = next(
+        (a.choices for a in parser._actions if isinstance(a, argparse._SubParsersAction)), {}
+    )
+    position = None
+    i = 0
+    while i < len(argv):
+        token = argv[i]
+        if token == "--":
+            break
+        option = parser._parse_optional(token)
+        if option is None:
+            if token in subparsers:
+                position = i
+            break
+        if isinstance(option, list):
+            if len(option) != 1:
+                return parser.parse_args(argv)
+            option = option[0]
+        action, explicit_arg = option[0], option[-1]
+        i += 1
+        if action is None or explicit_arg is not None:
+            continue
+        count = action.nargs
+        if count is None or count == "?":
+            count = 1
+        elif count in ("+", "*"):
+            count = len(argv)
+        while count and i < len(argv):
+            if argv[i] == "--" or parser._parse_optional(argv[i]) is not None:
+                break
+            i += 1
+            count -= 1
+    if position is None:
+        return parser.parse_args(argv)
+    args = parser.parse_args(argv[:position])
+    subparsers[argv[position]].parse_args(argv[position + 1:], namespace=args)
+    args.subcommand = argv[position]
+    return args
+
+
 def main():
     """Main function."""
     LOGGER.info("Welcome to AIMfast")
@@ -6129,8 +6181,7 @@ def main():
     _command = " ".join(sys.argv)
     LOGGER.info(f"Command: {_command}")
     output_dict = dict()
-    parser = get_argparser()
-    args = parser.parse_args()
+    args = parse_args()
     # Print default args
     LOGGER.info(" ".join(f"{k}={v}" for k, v in vars(args).items()))
     DECIMALS = args.deci
