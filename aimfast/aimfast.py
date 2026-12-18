@@ -6148,6 +6148,10 @@ def parse_args(argv=None):
             if token in subparsers:
                 position = i
             break
+        if isinstance(option, list):
+            if len(option) != 1:
+                return parser.parse_args(argv)
+            option = option[0]
         action, explicit_arg = option[0], option[-1]
         i += 1
         if action is None or explicit_arg is not None:

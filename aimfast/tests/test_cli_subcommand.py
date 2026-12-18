@@ -72,6 +72,25 @@ class TestSourceFinderOptions(object):
         assert args.label == "source-finder"
         assert args.subcommand == "source-finder" and float(args.sf_thresh) == 7
 
+    def test_list_option_result_before_subcommand(self, monkeypatch):
+        parser = aimfast.get_argparser()
+        parse_optional = parser._parse_optional
+        first_call = True
+
+        def list_option_once(token):
+            nonlocal first_call
+            result = parse_optional(token)
+            if first_call:
+                first_call = False
+                return result if isinstance(result, list) else [result]
+            return result
+
+        monkeypatch.setattr(parser, "_parse_optional", list_option_once)
+        monkeypatch.setattr(aimfast, "get_argparser", lambda: parser)
+        args = aimfast.parse_args(["--label", "source-finder", "source-finder", "-t", "7"])
+        assert args.label == "source-finder"
+        assert args.subcommand == "source-finder" and args.sf_thresh == 7
+
     def test_multi_value_option_before_subcommand(self):
         args = aimfast.parse_args(
             ["--compare-residuals", "source-finder", "b.fits", "source-finder", "-t", "7"]
