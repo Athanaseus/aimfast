@@ -5421,7 +5421,8 @@ def get_sf_params(configfile):
 
 
 def apply_sf_cli_overrides(
-    sf_params, sourcery=None, restored_image=None, threshold=None, ncpu=None
+    sf_params, sourcery=None, restored_image=None, threshold=None, ncpu=None,
+    flood_threshold=None
 ):
     sf_names = ("pybdsf", "aegean", "breizorro")
     selected = sourcery
@@ -5452,6 +5453,12 @@ def apply_sf_cli_overrides(
             sf_params[selected]["seedclip"] = threshold
         elif selected == "breizorro":
             sf_params[selected]["threshold"] = threshold
+
+    if flood_threshold is not None and selected in sf_params:
+        if selected == "pybdsf":
+            sf_params[selected]["thresh_isl"] = flood_threshold
+        elif selected == "aegean":
+            sf_params[selected]["floodclip"] = flood_threshold
 
     if ncpu is not None and selected in sf_params:
         if selected == "pybdsf":
@@ -5591,6 +5598,13 @@ def get_argparser():
         dest="sf_thresh",
         type=float,
         help="Threshold override for selected source finder",
+    )
+    sf.add_argument(
+        "-ft",
+        "--flood-threshold",
+        dest="sf_flood",
+        type=float,
+        help="Island-growth threshold override for selected source finder",
     )
     sf.add_argument(
         "-j",
@@ -6227,6 +6241,7 @@ def main():
             sourcery=args.sf_sourcery,
             restored_image=args.sf_restored,
             threshold=args.sf_thresh,
+            flood_threshold=args.sf_flood,
             ncpu=args.sf_ncpu,
         )
         source_finding(sf_params, selected_sf, mappings=mappings, outdir=args.sf_outdir)

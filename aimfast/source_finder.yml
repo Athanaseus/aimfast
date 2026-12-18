@@ -80,7 +80,7 @@ aegean:
   forcerms:                   # Assume a single image noise of rms
   forcebkg:                   # Assume a single image background
   maxsummits:                 # If more than *maxsummits* summits are detected in an island, no fitting is done, only estimation. [default: no limit]
-  cores: 4                    # Number of cores to execute
+  cores:                      # Number of cores to execute. Unset: --cores changes results
   seedclip: 5                 # DETECTION threshold: clipping value (in sigmas) for seeding islands. Set by -t/--threshold
   floodclip: 4                # The clipping value (in sigmas) for growing islands around a seed
 breizorro:

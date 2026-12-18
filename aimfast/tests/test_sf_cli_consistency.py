@@ -51,6 +51,74 @@ class TestThresholdMapping(object):
         assert params["aegean"]["floodclip"] == original_floodclip
 
 
+class TestCoresDefault(object):
+    """aegean's core count must stay unset unless a caller asks for one."""
+
+    def test_template_leaves_aegean_cores_unset(self):
+        """--cores changes the catalogue, so the template must not set a default."""
+        assert _template()["aegean"]["cores"] is None
+
+    def test_ncpu_still_reaches_aegean_when_asked(self):
+        """Unset by default, but -j must still work for a caller who opts in."""
+        params, _ = aimfast.apply_sf_cli_overrides(
+            _template(), sourcery="aegean", ncpu=2
+        )
+        assert params["aegean"]["cores"] == 2
+
+
+class TestFloodThresholdMapping(object):
+    """-ft/--flood-threshold must set island growth, and only that."""
+
+    # breizorro has no separate island-growth threshold, so it is absent here.
+    FLOOD_KEY = {"pybdsf": "thresh_isl", "aegean": "floodclip"}
+
+    def test_flood_threshold_sets_island_key_for_each_finder(self):
+        for finder, key in self.FLOOD_KEY.items():
+            params, selected = aimfast.apply_sf_cli_overrides(
+                _template(), sourcery=finder, flood_threshold=3.0
+            )
+            assert selected == finder
+            assert params[finder][key] == 3.0, (
+                f"-ft did not set {finder}'s island-growth threshold ({key})"
+            )
+
+    def test_flood_threshold_does_not_touch_the_detection_key(self):
+        """-ft and -t are separate knobs: neither may move the other."""
+        for finder, flood_key in self.FLOOD_KEY.items():
+            template = _template()
+            original_detection = template[finder][DETECTION_KEY[finder]]
+            params, _ = aimfast.apply_sf_cli_overrides(
+                template, sourcery=finder, flood_threshold=3.0
+            )
+            assert params[finder][flood_key] == 3.0
+            assert params[finder][DETECTION_KEY[finder]] == original_detection
+
+    def test_threshold_and_flood_threshold_together(self):
+        """The common case: seed at 4, flood at 3, in one call."""
+        params, _ = aimfast.apply_sf_cli_overrides(
+            _template(), sourcery="aegean", threshold=4.0, flood_threshold=3.0
+        )
+        assert params["aegean"]["seedclip"] == 4.0
+        assert params["aegean"]["floodclip"] == 3.0
+
+    def test_flood_threshold_left_unset_changes_nothing(self):
+        template = _template()
+        originals = {f: template[f][k] for f, k in self.FLOOD_KEY.items()}
+        for finder in self.FLOOD_KEY:
+            params, _ = aimfast.apply_sf_cli_overrides(
+                _template(), sourcery=finder, threshold=9.0
+            )
+            assert params[finder][self.FLOOD_KEY[finder]] == originals[finder]
+
+    def test_breizorro_is_untouched_by_flood_threshold(self):
+        """breizorro has no island-growth threshold; -ft must not invent one."""
+        params, _ = aimfast.apply_sf_cli_overrides(
+            _template(), sourcery="breizorro", flood_threshold=3.0
+        )
+        assert "floodclip" not in params["breizorro"]
+        assert "thresh_isl" not in params["breizorro"]
+
+
 class TestCpuMapping(object):
     """-j/--ncpu must reach every finder, and be discoverable in the template."""
 
