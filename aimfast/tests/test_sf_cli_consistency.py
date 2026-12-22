@@ -52,18 +52,18 @@ class TestThresholdMapping(object):
 
 
 class TestCoresDefault(object):
-    """aegean's core count must stay unset unless a caller asks for one."""
+    """aegean's core count must be pinned, or the catalogue changes with the machine."""
 
-    def test_template_leaves_aegean_cores_unset(self):
-        """--cores changes the catalogue, so the template must not set a default."""
-        assert _template()["aegean"]["cores"] is None
+    def test_template_pins_aegean_cores(self):
+        """Unset means cpu_count(), so the same image gives a different catalogue per host."""
+        assert _template()["aegean"]["cores"] == 2
 
-    def test_ncpu_still_reaches_aegean_when_asked(self):
-        """Unset by default, but -j must still work for a caller who opts in."""
+    def test_ncpu_overrides_the_template(self):
+        """-j must still win over the pinned default."""
         params, _ = aimfast.apply_sf_cli_overrides(
-            _template(), sourcery="aegean", ncpu=2
+            _template(), sourcery="aegean", ncpu=4
         )
-        assert params["aegean"]["cores"] == 2
+        assert params["aegean"]["cores"] == 4
 
 
 class TestFloodThresholdMapping(object):
