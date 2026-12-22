@@ -36,8 +36,8 @@
    git tags exist for that whole range (0.3.1, 0.3.2, 0.3.3, 1.0-pre6..9,
    1.0.0, 1.2.0, 1.3.0..1.3.4) but were never entered here.
 
-1.4.0 (pre-release)
---------------------
+1.4.0
+-----
 - Fixed three separate crashes where ``Gaussian.getShapeErr()`` returning
   ``None`` (common for real Aegean output) was unpacked unconditionally --
   in ``get_detected_sources_properties`` (both matched sources' shape
@@ -162,3 +162,69 @@
   now reports the count directly. New ``-hlfe``/``--hide-large-flux-errors``
   controls whether this group starts hidden or shown.
 - Test suite: 61 passing (from 41 at the start of this pass).
+
+1.5.2
+-----
+Releases everything since 1.4.0. The intermediate 1.5.0 and 1.5.1 version
+numbers were only ever build markers -- neither reached PyPI -- so their
+changes are listed here.
+
+**source-finder: a consistent CLI across the three finders**
+
+- ``source-finder``'s options are now registered on its own subparser
+  rather than the top-level one, so they no longer leak into unrelated
+  subcommands or make other flags ambiguous.
+- Fixed the subcommand scan mis-reading option *values* as the subcommand
+  name: an option taking a list, or any value that happened to match a
+  subcommand, previously derailed parsing (e.g. a filename ending up read
+  as the subcommand, with ``invalid choice:``).
+- ``-t``/``--threshold`` now sets the **detection** threshold for whichever
+  finder is selected -- ``thresh_pix`` for pybdsf, ``seedclip`` for aegean,
+  ``threshold`` for breizorro. For aegean it previously set ``floodclip``,
+  which is island growth, not detection.
+- New ``-ft``/``--flood-threshold`` sets **island growth** for the selected
+  finder: ``floodclip`` for aegean, ``thresh_isl`` for pybdsf. breizorro has
+  no separate island-growth threshold and is unaffected. The two are not
+  interchangeable: raising it splits one island into several components,
+  lowering it merges neighbours.
+- Together these make a finder fully drivable from the command line, with
+  no config file: ``aimfast source-finder -sf aegean -r <image> -t 4 -ft 3
+  -od <dir>`` reproduces what the equivalent config produces.
+- Dropped the ``-refpos`` alias, which made ``source-finder``'s ``-r``
+  ambiguous.
+
+**aegean's core count is now pinned in the template**
+
+- ``source_finder.yml`` sets ``aegean.cores: 2`` instead of leaving it
+  unset. Aegean returns a *different catalogue for a different core count*:
+  on one 3072 px image at 4.0/3.0 it found 206 components with 2 cores and
+  171 with 96. Leaving it unset is not neutral -- AegeanTools falls back to
+  ``multiprocessing.cpu_count()`` -- so an unset value ties the catalogue to
+  whatever machine the run lands on. A fixed value is what makes two hosts
+  agree.
+- Note this caps how aegean *partitions* its work, not how much CPU it uses.
+  numpy links OpenBLAS with ``NO_AFFINITY``, so threads still spread over
+  every core unless ``OMP_NUM_THREADS`` and friends are set in the
+  environment.
+
+**Dynamic range and residual comparison**
+
+- Dynamic range is now measured at a given reference position, and the
+  region it is measured over was corrected.
+- ``--compare-residuals`` records signed statistics per source residual box,
+  rather than discarding the sign.
+- Fixed an inverted ratio in the residual table, and the residual
+  comparison is now plotted against distance as a scatter.
+- ``--compare-residuals`` gained a side-by-side map and cutout grid.
+
+**Packaging**
+
+- aimfast now builds and publishes its own container image to
+  ``ghcr.io/<owner>/aimfast`` on every push to ``master``, via a
+  ``Publish Container`` workflow. The image carries the optional extras
+  (``aimfast[all]``: AegeanTools, PyBDSF, breizorro, astroquery), so the
+  finder-bearing build follows aimfast's own release cadence instead of a
+  downstream bundle's. The Dockerfile installs ``build-essential``, which
+  astLib needs -- it ships no wheel and builds a C extension.
+- ``uv.lock`` refreshed: certifi, urllib3 and tornado moved to current
+  versions.
