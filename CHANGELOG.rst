@@ -228,3 +228,13 @@ changes are listed here.
   astLib needs -- it ships no wheel and builds a C extension.
 - ``uv.lock`` refreshed: certifi, urllib3 and tornado moved to current
   versions.
+
+1.5.3
+-----
+- Fixed the PyPI upload, which failed for 1.5.2 with
+  ``InvalidDistribution: '2.5' is not a valid metadata version``. The
+  workflow used ``pypa/gh-action-pypi-publish@master``, a sunset branch
+  whose bundled twine predates ``Metadata-Version: 2.5`` -- the version
+  ``uv build`` now writes. Both publish steps are pinned to
+  ``release/v1``. No library code changed; 1.5.3 is 1.5.2's contents, the
+  first of the two actually to reach PyPI.
